@@ -227,17 +227,24 @@ function toolDefinition(client: Client, tool: Tool, params: McpToolParams) {
     },
     fn: async (
       args: unknown,
-      { context }: { context?: Record<string, any> }
+      {
+        context,
+        abortSignal,
+      }: { context?: Record<string, any>; abortSignal?: AbortSignal }
     ): Promise<MultipartToolResponse> => {
       logger.debug(
         `[MCP] calling tool '${name}' in host '${params.name}' with arguments`,
         JSON.stringify(args)
       );
-      const result = await client.callTool({
-        name: tool.name,
-        arguments: args as Record<string, unknown>,
-        _meta: context?.mcp?._meta,
-      });
+      const result = await client.callTool(
+        {
+          name: tool.name,
+          arguments: args as Record<string, unknown>,
+          _meta: context?.mcp?._meta,
+        },
+        undefined,
+        { signal: abortSignal }
+      );
       return toToolResponse(result as CallToolResult, params.toolResponseMode, {
         server: params.serverName,
         name: tool.name,

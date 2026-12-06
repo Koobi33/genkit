@@ -72,6 +72,40 @@ describe('registerAllTools', () => {
     });
   });
 
+  it('should pass the abort signal to callTool', async () => {
+    const ai = genkit({});
+    const transport = new FakeTransport();
+    transport.tools.push({
+      name: 'testTool',
+      inputSchema: { type: 'object', properties: {} },
+    });
+    transport.callToolResult = {
+      content: [{ type: 'text', text: 'response' }],
+    };
+
+    const client = new Client({ name: 'test', version: '1.0' });
+    await client.connect(transport);
+    let signal: AbortSignal | undefined;
+    const callTool = client.callTool.bind(client);
+    client.callTool = (params, resultSchema, options) => {
+      signal = options?.signal;
+      return callTool(params, resultSchema, options);
+    };
+
+    await registerAllTools(ai, client, {
+      name: 'test-host',
+      serverName: 'test-server',
+    });
+    const action = await ai.registry.lookupAction(
+      '/tool.v2/test-server/testTool'
+    );
+    assert.ok(action);
+    const controller = new AbortController();
+    await action({}, { abortSignal: controller.signal });
+
+    assert.strictEqual(signal, controller.signal);
+  });
+
   it('should pass _meta from context to callTool request in raw mode', async () => {
     const ai = genkit({});
     const transport = new FakeTransport();
